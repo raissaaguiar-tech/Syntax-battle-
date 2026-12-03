@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Syntax Battle - Quiz multiplayer em tempo real estilo Kahoot">
+    <title>Syntax Battle - Quiz Multiplayer</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css">
+    <!-- Animate.css -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Folha de estilos do jogo -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Fundo decorativo -->
+    <div class="bg-decor"></div>
+
+    <!-- ============================================================= -->
+    <!-- CONTAINER PRINCIPAL                                           -->
+    <!-- ============================================================= -->
+    <div class="game-container">
+
+        <!-- ========================================================= -->
+        <!-- TELA 1: BOAS-VINDAS (Duas opções: Criar / Entrar)         -->
+        <!-- ========================================================= -->
+        <section id="screen-welcome" class="game-screen animate__animated animate__fadeIn">
+            <div class="hero-card">
+                <div class="hero-emojis">
+                    <i class="bi bi-controller"></i>
+                    <i class="bi bi-lightning-charge"></i>
+                    <i class="bi bi-rocket-takeoff"></i>
+                </div>
+                <h1 class="hero-title">Syntax Battle</h1>
+                <p class="hero-subtitle">Quiz multiplayer em tempo real · 10 questões · Habilidades especiais</p>
+            </div>
+
+            <!-- Duas opções principais -->
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <button id="btn-go-create" class="role-card role-host animate__animated animate__bounceInLeft">
+                        <div class="role-icon"><i class="bi bi-display-fill"></i></div>
+                        <h2>Criar Sala</h2>
+                        <p>Modo Apresentador / Host</p>
+                        <span class="role-hint">Você controla o ritmo da partida no projetor</span>
+                    </button>
+                </div>
+                <div class="col-md-6">
+                    <button id="btn-go-join" class="role-card role-student animate__animated animate__bounceInRight">
+                        <div class="role-icon"><i class="bi bi-laptop"></i></div>
+                        <h2>Entrar na Sala</h2>
+                        <p>Modo Aluno</p>
+                        <span class="role-hint">Digite o código PIN exibido na tela do apresentador</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Como Jogar -->
+            <div class="howto-card mt-3">
+                <h2 class="howto-title"><i class="bi bi-question-circle"></i> Como Jogar</h2>
+                <div class="row g-3 mt-1">
+                    <div class="col-md-4">
+                        <div class="howto-step">
+                            <div class="step-num">1</div>
+                            <div class="step-icon"><i class="bi bi-person-badge"></i></div>
+                            <h3>Host cria a sala</h3>
+                            <p>O apresentador cria a sala e compartilha o <strong>código PIN</strong> na tela.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="howto-step">
+                            <div class="step-num">2</div>
+                            <div class="step-icon"><i class="bi bi-stopwatch"></i></div>
+                            <h3>Responda rápido</h3>
+                            <p>Cada questão vale até <strong>1.000 pts</strong>. Todos jogam simultaneamente!</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="howto-step">
+                            <div class="step-num">3</div>
+                            <div class="step-icon"><i class="bi bi-stars"></i></div>
+                            <h3>Habilidades e Combo</h3>
+                            <p>3 acertos seguidos liberam <strong>Ataque DDoS</strong>: roube 300 pts de um colega!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="features-strip mt-3">
+                <div class="feature-chip"><i class="bi bi-fire"></i> Combo 2x</div>
+                <div class="feature-chip"><i class="bi bi-lightning-charge"></i> Pontos 2x</div>
+                <div class="feature-chip"><i class="bi bi-stopwatch"></i> 20s por questão</div>
+                <div class="feature-chip"><i class="bi bi-broadcast-pin"></i> Ataque DDoS</div>
+                <div class="feature-chip"><i class="bi bi-shield-shaded"></i> Anti-Cola</div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 2: CRIAR SALA (HOST)                                 -->
+        <!-- ========================================================= -->
+        <section id="screen-create-room" class="game-screen d-none">
+            <div class="register-card animate__animated animate__zoomIn">
+                <button class="btn-back" data-back="screen-welcome">
+                    <i class="bi bi-arrow-left"></i> Voltar
+                </button>
+                <h2 class="section-title"><i class="bi bi-display-fill"></i> Criar Sala</h2>
+                <p class="section-subtitle">Você será o apresentador (Host). Controle a partida pelo projetor.</p>
+
+                <div class="form-group mt-3">
+                    <label class="form-label">Nome da Sala</label>
+                    <input type="text" id="input-room-name" class="form-input" maxlength="30" placeholder="Ex: Turma DEV 2026">
+                </div>
+
+                <button id="btn-create-room" class="btn-primary-lg mt-2">
+                    <i class="bi bi-magic"></i> Gerar Sala e Código PIN
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 3: PAINEL DO HOST                                    -->
+        <!-- ========================================================= -->
+        <section id="screen-host-panel" class="game-screen d-none">
+            <div class="host-panel-card animate__animated animate__fadeIn">
+                <!-- Cabeçalho do Host -->
+                <div class="host-header">
+                    <div>
+                        <h2 class="section-title" id="host-room-name">Sala</h2>
+                        <p class="section-subtitle">Painel do Apresentador</p>
+                    </div>
+                    <button id="btn-host-leave" class="btn-back">
+                        <i class="bi bi-box-arrow-right"></i> Sair
+                    </button>
+                </div>
+
+                <!-- PIN gigante -->
+                <div class="host-pin-display">
+                    <div class="host-pin-label">CÓDIGO DA SALA</div>
+                    <div class="host-pin-number" id="host-pin-number">000000</div>
+                    <div class="host-pin-status" id="host-pin-status">Aguardando jogadores entrarem...</div>
+                </div>
+
+                <!-- FASE: LOBBY (aguardando jogadores) -->
+                <div id="host-lobby-section">
+                    <h3 class="host-section-title">
+                        <i class="bi bi-people-fill"></i> Jogadores Conectados
+                        <span class="badge-count" id="host-player-count">0</span>
+                    </h3>
+                    <div id="host-player-grid" class="host-player-grid"></div>
+                    <div class="text-center mt-4">
+                        <button id="btn-host-start" class="btn-primary-lg animate__animated animate__pulse animate__infinite" disabled>
+                            <i class="bi bi-play-fill"></i> Iniciar Partida
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FASE: JOGANDO (questão ativa) -->
+                <div id="host-playing-section" class="d-none">
+                    <div class="host-question-card">
+                        <div class="host-question-topic" id="host-question-topic">Tema</div>
+                        <div class="host-question-text" id="host-question-text">Pergunta</div>
+                    </div>
+                    <div class="host-timer-bar-wrap">
+                        <div class="host-timer-info">
+                            <span><i class="bi bi-stopwatch"></i> <span id="host-timer-text">20s</span></span>
+                            <span><i class="bi bi-check2-circle"></i> <span id="host-answers-count">0</span> responderam</span>
+                        </div>
+                        <div class="host-timer-bar">
+                            <div id="host-timer-fill" class="host-timer-fill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FASE: ENTRE QUESTÕES (resultados) -->
+                <div id="host-between-section" class="d-none">
+                    <div class="host-between-card">
+                        <h3 class="host-section-title"><i class="bi bi-clipboard-check"></i> Resultados da Questão <span id="host-between-qnum">1</span></h3>
+                        <div class="host-between-stats">
+                            <div class="host-stat">
+                                <div class="host-stat-value" id="host-stat-correct">0</div>
+                                <div class="host-stat-label">Acertos</div>
+                            </div>
+                            <div class="host-stat">
+                                <div class="host-stat-value" id="host-stat-wrong">0</div>
+                                <div class="host-stat-label">Erros</div>
+                            </div>
+                            <div class="host-stat">
+                                <div class="host-stat-value" id="host-stat-timeout">0</div>
+                                <div class="host-stat-label">Sem resposta</div>
+                            </div>
+                        </div>
+                        <div class="text-center mt-3">
+                            <button id="btn-host-next" class="btn-primary-lg">
+                                <i class="bi bi-arrow-right"></i> <span id="host-next-label">Próxima Questão</span>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Ranking ao vivo -->
+                    <div class="host-live-ranking mt-3">
+                        <h4 class="host-section-title"><i class="bi bi-trophy"></i> Ranking Atual</h4>
+                        <div class="table-responsive">
+                            <table class="table ranking-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th><th>Jogador</th><th>Pontos</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="host-live-ranking-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FASE: FINALIZADA (pódio) -->
+                <div id="host-finished-section" class="d-none">
+                    <h2 class="section-title text-center"><i class="bi bi-trophy"></i> Pódio Final</h2>
+                    <p class="section-subtitle text-center" id="host-finished-subtitle">Confira os campeões!</p>
+                    <div id="host-podium" class="podium"></div>
+                    <div class="ranking-table-wrap mt-3">
+                        <div class="table-responsive">
+                            <table class="table ranking-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th><th>Jogador</th><th>Pontos</th><th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="host-final-ranking-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="text-center mt-4">
+                        <button id="btn-host-new-game" class="btn-primary-lg">
+                            <i class="bi bi-arrow-repeat"></i> Nova Partida (Limpar Sala)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 4: ENTRAR NA SALA (ALUNO)                            -->
+        <!-- ========================================================= -->
+        <section id="screen-join-room" class="game-screen d-none">
+            <div class="register-card animate__animated animate__zoomIn">
+                <button class="btn-back" data-back="screen-welcome">
+                    <i class="bi bi-arrow-left"></i> Voltar
+                </button>
+                <h2 class="section-title"><i class="bi bi-laptop"></i> Entrar na Sala</h2>
+                <p class="section-subtitle">Digite o código PIN exibido na tela do apresentador.</p>
+
+                <div class="form-group mt-3">
+                    <label class="form-label">Código PIN da Sala</label>
+                    <input type="text" id="input-pin" class="form-input text-center pin-input" maxlength="6" placeholder="000000" inputmode="numeric">
+                </div>
+
+                <div id="join-error" class="join-error d-none"></div>
+
+                <button id="btn-validate-pin" class="btn-primary-lg mt-2">
+                    <i class="bi bi-door-open"></i> Validar e Continuar
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 5: CADASTRO DO ALUNO                                 -->
+        <!-- ========================================================= -->
+        <section id="screen-register" class="game-screen d-none">
+            <div class="register-card animate__animated animate__zoomIn">
+                <button class="btn-back" data-back="screen-join-room">
+                    <i class="bi bi-arrow-left"></i> Voltar
+                </button>
+                <h2 class="section-title">Crie seu perfil</h2>
+                <p class="section-subtitle">Sala: <strong id="register-room-name">--</strong> · PIN: <strong id="register-room-pin">--</strong></p>
+
+                <div class="form-group">
+                    <label class="form-label">Seu nome</label>
+                    <input type="text" id="input-name" class="form-input" maxlength="16" placeholder="Ex: Ana, Lucas, Marina...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Escolha seu avatar</label>
+                    <div id="avatar-picker" class="avatar-picker"></div>
+                    <input type="hidden" id="input-avatar" value="bi-controller">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Escolha sua cor</label>
+                    <div id="color-picker" class="color-picker"></div>
+                    <input type="hidden" id="input-color" value="#FF5765">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Pré-visualização</label>
+                    <div class="preview-card">
+                        <div class="preview-avatar" id="preview-avatar">
+                            <i class="bi bi-controller"></i>
+                        </div>
+                        <div class="preview-name" id="preview-name">Seu nome</div>
+                    </div>
+                </div>
+
+                <button id="btn-enter-room" class="btn-primary-lg mt-2">
+                    <i class="bi bi-door-open"></i> Entrar na Sala
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 6: ALUNO AGUARDANDO                                 -->
+        <!-- ========================================================= -->
+        <section id="screen-student-waiting" class="game-screen d-none">
+            <div class="waiting-card animate__animated animate__zoomIn">
+                <div class="waiting-emoji animate__animated animate__pulse animate__infinite">⏳</div>
+                <h2 class="waiting-title">Você está dentro!</h2>
+                <p class="waiting-subtitle">Olhe para a tela do apresentador e aguarde o início.</p>
+
+                <div class="waiting-player-card">
+                    <div class="waiting-player-avatar" id="waiting-avatar">
+                        <i class="bi bi-controller"></i>
+                    </div>
+                    <div class="waiting-player-name" id="waiting-name">Jogador</div>
+                </div>
+
+                <div class="waiting-info">
+                    <div class="waiting-info-item">
+                        <i class="bi bi-people"></i>
+                        <span id="waiting-player-count">0</span> na sala
+                    </div>
+                    <div class="waiting-info-item">
+                        <i class="bi bi-hash"></i>
+                        Sala <span id="waiting-room-pin">000000</span>
+                    </div>
+                </div>
+
+                <div id="waiting-status-msg" class="waiting-status-msg">Aguardando o host iniciar a partida...</div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 7: ALUNO JOGANDO                                     -->
+        <!-- ========================================================= -->
+        <section id="screen-student-game" class="game-screen d-none">
+            <!-- HUD -->
+            <div class="game-hud">
+                <div class="hud-left">
+                    <div class="hud-avatar" id="hud-avatar">
+                        <i class="bi bi-controller"></i>
+                    </div>
+                    <div class="hud-info">
+                        <div class="hud-name" id="hud-name">JOGADOR</div>
+                        <div class="hud-progress">
+                            Questão <span id="q-progress">1/10</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="hud-right">
+                    <div class="hud-score">
+                        <span class="hud-score-label">Pontos</span>
+                        <span id="hud-score-value" class="hud-score-value">0</span>
+                    </div>
+                    <div id="hud-combo" class="hud-combo d-none">
+                        <i class="bi bi-fire"></i> Combo 2x
+                    </div>
+                    <button id="btn-ddos" class="ddos-button d-none animate__animated animate__heartBeat animate__infinite" title="Ataque DDoS: Roubar Pontos">
+                        <i class="bi bi-broadcast-pin"></i> DDoS
+                    </button>
+                </div>
+            </div>
+
+            <!-- Habilidades -->
+            <div class="abilities-row">
+                <button id="ability-fifty" class="ability-card" data-ability="fifty">
+                    <div class="ability-icon"><i class="bi bi-pie-chart"></i></div>
+                    <div class="ability-name">50/50</div>
+                    <div class="ability-desc">Apaga 2 erradas</div>
+                    <div class="ability-count" id="count-fifty">1 uso</div>
+                </button>
+                <button id="ability-pontox2" class="ability-card" data-ability="pontox2">
+                    <div class="ability-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+                    <div class="ability-name">Pontos 2x</div>
+                    <div class="ability-desc">Dobra os pontos</div>
+                    <div class="ability-count" id="count-pontox2">1 uso</div>
+                </button>
+                <button id="ability-time" class="ability-card" data-ability="time">
+                    <div class="ability-icon"><i class="bi bi-stopwatch"></i></div>
+                    <div class="ability-name">+10s</div>
+                    <div class="ability-desc">+10s no relógio</div>
+                    <div class="ability-count" id="count-time">1 uso</div>
+                </button>
+            </div>
+
+            <!-- FASE: RESPONDENDO (questão ativa) -->
+            <div id="student-playing-section">
+                <div class="question-card animate__animated animate__zoomIn">
+                    <div class="question-topic" id="question-topic">Tema</div>
+                    <div class="question-text" id="question-text">Pergunta</div>
+                </div>
+
+                <div class="timer-bar-wrap">
+                    <div class="timer-bar">
+                        <div id="timer-fill" class="timer-fill"></div>
+                    </div>
+                    <div class="timer-info">
+                        <i class="bi bi-stopwatch"></i>
+                        <span id="timer-text">20s</span>
+                    </div>
+                </div>
+
+                <div id="alternatives-container" class="alternatives-grid"></div>
+
+                <div id="feedback-zone" class="feedback-zone d-none"></div>
+            </div>
+
+            <!-- FASE: ENTRE QUESTÕES (aguardando próxima) -->
+            <div id="student-between-section" class="d-none">
+                <div class="between-card animate__animated animate__zoomIn">
+                    <div id="between-result" class="between-result"></div>
+                    <div class="between-wait">
+                        <div class="between-spinner"></div>
+                        <p>Aguarde o host liberar a próxima questão...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TELA 8: RANKING FINAL (ALUNO)                             -->
+        <!-- ========================================================= -->
+        <section id="screen-student-ranking" class="game-screen d-none">
+            <div class="ranking-card animate__animated animate__fadeIn">
+                <h2 class="section-title text-center"><i class="bi bi-trophy"></i> Pódio Final</h2>
+                <p class="section-subtitle text-center" id="student-ranking-subtitle">Veja os campeões da sala!</p>
+                <div id="student-podium" class="podium"></div>
+                <div class="ranking-table-wrap mt-3">
+                    <div class="table-responsive">
+                        <table class="table ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th><th>Jogador</th><th>Pontos</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="student-ranking-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="btn-student-leave" class="btn-primary-lg">
+                        <i class="bi bi-box-arrow-right"></i> Sair da Sala
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- OVERLAY: ATAQUE DDoS                                      -->
+        <!-- ========================================================= -->
+        <div id="ddos-overlay" class="ddos-overlay d-none">
+            <div class="ddos-modal-card animate__animated animate__zoomIn">
+                <div class="ddos-modal-header">
+                    <div class="ddos-modal-icon"><i class="bi bi-broadcast-pin"></i></div>
+                    <h2>Ataque DDoS: Roubar Pontos</h2>
+                    <p>Escolha um colega para roubar até <strong>300 pontos</strong>:</p>
+                </div>
+                <div id="ddos-targets" class="ddos-targets"></div>
+                <div id="ddos-no-targets" class="ddos-no-targets d-none">
+                    <p>Nenhum colega tem pontos para roubar ainda.</p>
+                    <p>Você ganha um <strong>bônus de +300 pontos</strong> direto!</p>
+                </div>
+                <div class="text-center mt-3">
+                    <button id="btn-ddos-cancel" class="btn-secondary-lg">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- OVERLAY: VIOLAÇÃO DE SEGURANÇA                            -->
+        <!-- ========================================================= -->
+        <div id="violation-overlay" class="violation-overlay d-none">
+            <div class="violation-card animate__animated animate__shake">
+                <div class="violation-icon"><i class="bi bi-shield-exclamation"></i></div>
+                <h2 class="violation-title">Violação de Segurança</h2>
+                <p class="violation-message">Tentativa de trapaça detectada:</p>
+                <div class="violation-reason" id="violation-reason"></div>
+                <ul class="violation-list">
+                    <li>Sua pontuação nesta questão foi <strong>zerada</strong></li>
+                    <li>Combo e streak reiniciados</li>
+                    <li>Aguardando a próxima questão do host</li>
+                </ul>
+                <p class="violation-warning">PROIBIDO IA · PROIBIDO COLA · PROIBIDO SAIR DA TELA</p>
+                <button id="btn-violation-continue" class="btn-primary-lg mt-3">
+                    Entendi
+                </button>
+            </div>
+        </div>
+
+        <!-- Confetes -->
+        <div id="confetti-container" class="confetti-container"></div>
+
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Script do jogo (script regular; imports dinâmicos do Firebase dentro do código) -->
+    <script src="script.js"></script>
+</body>
+</html>
