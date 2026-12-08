@@ -14,19 +14,20 @@
 /* ╔═══════════════════════════════════════════════════════════╗ */
 /* ║         COLE AQUI SUAS CHAVES DO JSONBIN                   ║ */
 /* ║                                                           ║ */
-/* ║  Passo a passo (3 passos):                                ║ */
+/* ║  Passo a passo (4 passos):                                ║ */
 /* ║  1. Acesse https://jsonbin.io → cadastre-se (email/senha) ║ */
-/* ║  2. Pegue sua API Key em Settings → API Keys              ║ */
-/* ║  3. Cole abaixo em apiKey                                 ║ */
+/* ║  2. Pegue sua API Key em Settings → API Keys (X-Master-Key)║ */
+/* ║  3. Crie uma bin: botão "Create a Bin" → cole o conteúdo: ║ */
+/* ║     { "rooms": {} }  → salve → copie o ID da bin (URL)    ║ */
+/* ║  4. Cole a API Key em apiKey E o ID da bin em binId abaixo║ */
 /* ║                                                           ║ */
-/* ║  O binId é criado AUTOMATICAMENTE na primeira sala.       ║ */
-/* ║  Depois é só fazer deploy — funciona entre PCs!            ║ */
+/* ║  Os DOIS valores sao obrigatorios para funcionar entre PCs!║ */
 /* ╚═══════════════════════════════════════════════════════════╝ */
 const JSONBIN_CONFIG = {
-    apiKey: "$2a$10$iMhyS1kHI3QgBdMw4sP.GeooyMOTrasEaeGoLkHN9VznByexpZWKW",
-    binId: ""  // deixe vazio — é preenchido automaticamente na primeira sala
+    apiKey: "$2a$10$iMhyS1kHI3QgBdMw4sP.GeooyMOTrasEaeGoLkHN9VznByexpZWKW",  // sua X-Master-Key
+    binId: "6b17ec819ae09061bb9fe645"  // ID da sua bin no JSONBin
 };
-/* ↑↑↑ COLE SUA API KEY ACIMA ↑↑↑                               */
+/* ↑↑↑ COLE A API KEY E O BIN ID ACIMA ↑↑↑                      */
 
 /* ============================================================= */
 /* CONSTANTES                                                     */
@@ -268,58 +269,28 @@ const SyncManager = {
             throw new Error('JSONBin não configurado — cole sua API Key em JSONBIN_CONFIG no topo do script.js');
         }
 
-        this.apiKey = JSONBIN_CONFIG.apiKey;
-
-        // binId pode estar no config ou no localStorage (criado automaticamente)
-        if (JSONBIN_CONFIG.binId && JSONBIN_CONFIG.binId.length > 10) {
-            this.binId = JSONBIN_CONFIG.binId;
-        } else {
-            // Tenta recuperar do localStorage (caso o host já criou nesta máquina)
-            const savedBinId = localStorage.getItem('sb_jsonbin_bin_id');
-            if (savedBinId) {
-                this.binId = savedBinId;
-            }
-            // Se não tem binId, será criado automaticamente na primeira chamada
+        // Verifica se o binId foi preenchido (OBRIGATÓRIO para funcionar entre PCs)
+        if (!JSONBIN_CONFIG.binId || JSONBIN_CONFIG.binId.length < 10) {
+            throw new Error('binId não configurado — crie uma bin no JSONBin.io e cole o ID em JSONBIN_CONFIG.binId');
         }
 
-        // Se já tem binId, valida conectividade lendo a bin
-        if (this.binId) {
-            try {
-                await this._readBin();
-                console.log('✅ JSONBin conectado! Bin ID:', this.binId);
-            } catch (e) {
-                console.warn('⚠ Bin ID inválido ou inacessível:', e.message);
-                // Não é fatal — vai tentar criar uma nova bin na primeira sala
-                this.binId = null;
-            }
-        } else {
-            console.log('ℹ JSONBin: API Key OK. Master bin será criada automaticamente na primeira sala.');
+        this.apiKey = JSONBIN_CONFIG.apiKey;
+        this.binId = JSONBIN_CONFIG.binId;
+
+        // Valida conectividade lendo a bin
+        try {
+            await this._readBin();
+            console.log('✅ JSONBin conectado! Bin ID:', this.binId);
+        } catch (e) {
+            throw new Error('Não foi possível acessar a bin no JSONBin. Verifique o binId e a API Key. Erro: ' + e.message);
         }
     },
 
-    /* Cria uma master bin vazia { rooms: {} } e salva o ID */
+    /* Garante que o binId está configurado (sempre deve estar após init) */
     async _ensureBin() {
-        if (this.binId) return;
-        const resp = await fetch(JSONBIN_BASE_URL, {
-            method: 'POST',
-            headers: {
-                'X-Master-Key': this.apiKey,
-                'Content-Type': 'application/json',
-                'X-Bin-Private': 'false'
-            },
-            body: JSON.stringify({ rooms: {} })
-        });
-        if (!resp.ok) {
-            const errText = await resp.text();
-            throw new Error(`Erro ao criar bin: ${resp.status} ${errText.substring(0, 100)}`);
+        if (!this.binId) {
+            throw new Error('binId não configurado!');
         }
-        const data = await resp.json();
-        this.binId = data.metadata.id;
-        // Salva no localStorage para persistir nesta máquina
-        localStorage.setItem('sb_jsonbin_bin_id', this.binId);
-        console.log('✅ Master bin criada! ID:', this.binId);
-        console.log('📋 COLE ESTE ID no JSONBIN_CONFIG.binId do script.js para todos os PCs usarem a mesma bin:');
-        console.log('   binId: "' + this.binId + '"');
     },
 
     /* Lê a master bin completa */
