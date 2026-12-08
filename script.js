@@ -24,8 +24,8 @@
 /* ║  Os DOIS valores sao obrigatorios para funcionar entre PCs!║ */
 /* ╚═══════════════════════════════════════════════════════════╝ */
 const JSONBIN_CONFIG = {
-    apiKey: "$2a$10$QYGfqtTcknf6j4ay9I3f.O2B1QsiSzngSLLCqr5sShHXUvfZ7jUCi" /
-    binId: "6b18571175de94618d4c84c8" 
+    apiKey: "$2a$10$iMhyS1kHI3QgBdMw4sP.GeooyMOTrasEaeGoLkHN9VznByexpZWKW",  // sua X-Master-Key
+    binId: "6b17ec819ae09061bb9fe645"  // ID da sua bin no JSONBin
 };
 /* ↑↑↑ COLE A API KEY E O BIN ID ACIMA ↑↑↑                      */
 
