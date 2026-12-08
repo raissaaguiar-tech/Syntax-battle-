@@ -1,49 +1,32 @@
 /* ============================================================= */
-/* SYNTAX BATTLE v3.0 — MULTIPLAYER EM TEMPO REAL                */
+/* SYNTAX BATTLE v3.2 — MULTIPLAYER EM TEMPO REAL (JSONBIN)      */
 /*                                                               */
 /* ARQUITETURA:                                                  */
 /* - Host cria a sala e gera um PIN de 6 dígitos                 */
 /* - Alunos entram com o PIN, jogam simultaneamente              */
 /* - Host controla o ritmo (Iniciar / Próxima Questão)           */
-/* - Sincronização via Firebase Realtime Database                */
-/* - Modo fallback: BroadcastChannel (testar com 2 abas no PC)   */
+/* - Sincronização via JSONBin.io (banco JSON na nuvem)          */
+/*   Funciona entre PCs diferentes — sem Google Cloud/Firebase   */
 /* ============================================================= */
 
 'use strict';
 
-/* ============================================================= */
-/* CONFIGURAÇÃO DO FIREBASE                                       */
-/* ============================================================= */
-/* Para usar o multiplayer entre computadores do laboratório:    */
-/*                                                               */
-/* 1. Acesse https://console.firebase.google.com                 */
-/* 2. Crie um novo projeto (gratuito, "Spark plan")              */
-/* 3. No menu lateral, clique em "Build > Realtime Database"     */
-/* 4. Clique em "Criar Banco de Dados" e escolha "Modo de teste" */
-/*    (permite leitura/escrita por 30 dias — ideal para aula)    */
-/* 5. Em "Configurações do projeto" (ícone de engrenagem),       */
-/*    adicione um app Web (</>) e copie o objeto firebaseConfig  */
-/* 6. Cole as chaves abaixo nas propriedades correspondentes     */
-/*                                                               */
-/* SE as chaves não forem preenchidas (valores "COLE_AQUI..."),  */
-/* o jogo automaticamente usa o modo BroadcastChannel, que       */
-/* permite testar abrindo duas abas no mesmo PC.                 */
-/* ============================================================= */
-const FIREBASE_CONFIG = {
-    apiKey: "COLE_AQUI_SUA_API_KEY",
-    authDomain: "SEU_PROJETO.firebaseapp.com",
-    databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
-    projectId: "SEU_PROJETO",
-    storageBucket: "SEU_PROJETO.appspot.com",
-    messagingSenderId: "COLE_SEU_ID",
-    appId: "COLE_SEU_APP_ID"
+/* ╔═══════════════════════════════════════════════════════════╗ */
+/* ║         COLE AQUI SUAS CHAVES DO JSONBIN                   ║ */
+/* ║                                                           ║ */
+/* ║  Passo a passo (3 passos):                                ║ */
+/* ║  1. Acesse https://jsonbin.io → cadastre-se (email/senha) ║ */
+/* ║  2. Pegue sua API Key em Settings → API Keys              ║ */
+/* ║  3. Cole abaixo em apiKey                                 ║ */
+/* ║                                                           ║ */
+/* ║  O binId é criado AUTOMATICAMENTE na primeira sala.       ║ */
+/* ║  Depois é só fazer deploy — funciona entre PCs!            ║ */
+/* ╚═══════════════════════════════════════════════════════════╝ */
+const JSONBIN_CONFIG = {
+    apiKey: "$2a$10$iMhyS1kHI3QgBdMw4sP.GeooyMOTrasEaeGoLkHN9VznByexpZWKW",
+    binId: ""  // deixe vazio — é preenchido automaticamente na primeira sala
 };
-
-// Detecta se o Firebase está configurado
-const FIREBASE_CONFIGURED =
-    FIREBASE_CONFIG.apiKey !== "COLE_AQUI_SUA_API_KEY" &&
-    FIREBASE_CONFIG.apiKey.length > 15 &&
-    FIREBASE_CONFIG.databaseURL.startsWith("https://");
+/* ↑↑↑ COLE SUA API KEY ACIMA ↑↑↑                               */
 
 /* ============================================================= */
 /* CONSTANTES                                                     */
@@ -214,7 +197,7 @@ function showScreen(screenId) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* Deep merge para BroadcastChannel */
+/* Deep merge para atualizações parciais */
 function deepMerge(target, source) {
     for (const key in source) {
         if (source[key] === null) {
@@ -257,135 +240,225 @@ function expandSlashPaths(obj) {
 }
 
 /* ============================================================= */
-/* SYNC MANAGER — Firebase + BroadcastChannel                    */
+/* SYNC MANAGER — JSONBin.io (banco JSON na nuvem)               */
+/*                                                               */
+/* Como funciona:                                                */
+/* - Uma "master bin" armazena TODAS as salas: { rooms: {...} }  */
+/* - O Host cria a master bin automaticamente na primeira sala   */
+/* - O ID da bin é salvo em localStorage e também mostrado no    */
+/*   console para o usuário colar no JSONBIN_CONFIG.binId        */
+/* - Atualizações: read-modify-write na master bin inteira       */
+/* - "Tempo real": polling a cada 1.5 segundos (suficiente p/   */
+/*   quiz de sala de aula — delay máximo de 1.5s)                */
 /* ============================================================= */
+const JSONBIN_BASE_URL = 'https://api.jsonbin.io/v3/b';
+const POLL_INTERVAL_MS = 1500;
+
 const SyncManager = {
-    mode: null,
-    firebaseDb: null,
-    broadcastChannel: null,
-    listeners: {},
+    apiKey: null,
+    binId: null,
+    listeners: {},        // { pin: [callback1, callback2, ...] }
+    pollTimer: null,
+    lastData: null,       // cache do último snapshot
 
     async init() {
-        if (FIREBASE_CONFIGURED) {
+        // Verifica se a API key foi preenchida
+        if (JSONBIN_CONFIG.apiKey === 'COLE_AQUI_SUA_API_KEY_DO_JSONBIN' ||
+            JSONBIN_CONFIG.apiKey.length < 10) {
+            throw new Error('JSONBin não configurado — cole sua API Key em JSONBIN_CONFIG no topo do script.js');
+        }
+
+        this.apiKey = JSONBIN_CONFIG.apiKey;
+
+        // binId pode estar no config ou no localStorage (criado automaticamente)
+        if (JSONBIN_CONFIG.binId && JSONBIN_CONFIG.binId.length > 10) {
+            this.binId = JSONBIN_CONFIG.binId;
+        } else {
+            // Tenta recuperar do localStorage (caso o host já criou nesta máquina)
+            const savedBinId = localStorage.getItem('sb_jsonbin_bin_id');
+            if (savedBinId) {
+                this.binId = savedBinId;
+            }
+            // Se não tem binId, será criado automaticamente na primeira chamada
+        }
+
+        // Se já tem binId, valida conectividade lendo a bin
+        if (this.binId) {
             try {
-                const appModule = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js');
-                const dbModule = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js');
-                const app = appModule.initializeApp(FIREBASE_CONFIG);
-                this.firebaseDb = dbModule.getDatabase(app);
-                this._db = dbModule;
-                this.mode = 'firebase';
-                console.log('✅ Sync: modo Firebase (multiplayer entre PCs)');
+                await this._readBin();
+                console.log('✅ JSONBin conectado! Bin ID:', this.binId);
             } catch (e) {
-                console.warn('⚠ Firebase falhou, usando BroadcastChannel:', e);
-                this._initBroadcast();
+                console.warn('⚠ Bin ID inválido ou inacessível:', e.message);
+                // Não é fatal — vai tentar criar uma nova bin na primeira sala
+                this.binId = null;
             }
         } else {
-            this._initBroadcast();
-            console.log('ℹ Sync: modo BroadcastChannel (teste local — abra 2 abas)');
-            console.log('ℹ Para multiplayer real, configure FIREBASE_CONFIG no script.js');
+            console.log('ℹ JSONBin: API Key OK. Master bin será criada automaticamente na primeira sala.');
         }
     },
 
-    _initBroadcast() {
-        this.mode = 'broadcast';
-        this.broadcastChannel = new BroadcastChannel('syntax-battle-v3');
-        this.broadcastChannel.onmessage = (event) => {
-            if (event.data.type === 'update' && event.data.pin) {
-                const data = this._getLocalData(event.data.pin);
-                if (this.listeners[event.data.pin]) {
-                    this.listeners[event.data.pin].forEach(cb => cb(data));
-                }
-            }
-        };
+    /* Cria uma master bin vazia { rooms: {} } e salva o ID */
+    async _ensureBin() {
+        if (this.binId) return;
+        const resp = await fetch(JSONBIN_BASE_URL, {
+            method: 'POST',
+            headers: {
+                'X-Master-Key': this.apiKey,
+                'Content-Type': 'application/json',
+                'X-Bin-Private': 'false'
+            },
+            body: JSON.stringify({ rooms: {} })
+        });
+        if (!resp.ok) {
+            const errText = await resp.text();
+            throw new Error(`Erro ao criar bin: ${resp.status} ${errText.substring(0, 100)}`);
+        }
+        const data = await resp.json();
+        this.binId = data.metadata.id;
+        // Salva no localStorage para persistir nesta máquina
+        localStorage.setItem('sb_jsonbin_bin_id', this.binId);
+        console.log('✅ Master bin criada! ID:', this.binId);
+        console.log('📋 COLE ESTE ID no JSONBIN_CONFIG.binId do script.js para todos os PCs usarem a mesma bin:');
+        console.log('   binId: "' + this.binId + '"');
     },
 
-    _getLocalData(pin) {
-        const raw = localStorage.getItem(`sb_room_${pin}`);
-        return raw ? JSON.parse(raw) : null;
+    /* Lê a master bin completa */
+    async _readBin() {
+        const resp = await fetch(`${JSONBIN_BASE_URL}/${this.binId}/latest`, {
+            headers: { 'X-Master-Key': this.apiKey }
+        });
+        if (!resp.ok) throw new Error(`Erro ao ler bin: ${resp.status}`);
+        const data = await resp.json();
+        return data.record || { rooms: {} };
     },
 
-    _setLocalData(pin, data) {
-        localStorage.setItem(`sb_room_${pin}`, JSON.stringify(data));
+    /* Escreve a master bin completa */
+    async _writeBin(data) {
+        const resp = await fetch(`${JSONBIN_BASE_URL}/${this.binId}`, {
+            method: 'PUT',
+            headers: {
+                'X-Master-Key': this.apiKey,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        if (!resp.ok) throw new Error(`Erro ao escrever bin: ${resp.status}`);
+        this.lastData = data;
     },
 
+    /* Cria uma sala nova dentro da master bin */
     async createRoom(pin, roomData) {
-        if (this.mode === 'firebase') {
-            await this._db.set(this._db.ref(this.firebaseDb, `rooms/${pin}`), roomData);
-        } else {
-            this._setLocalData(pin, roomData);
-            this._notifyListeners(pin);
-            this.broadcastChannel.postMessage({ type: 'update', pin });
-        }
+        await this._ensureBin();
+        const allData = await this._readBin();
+        if (!allData.rooms) allData.rooms = {};
+        allData.rooms[pin] = roomData;
+        await this._writeBin(allData);
+        this._notifyListeners();
     },
 
+    /* Atualiza uma sala (read-modify-write com retry para evitar conflitos) */
     async updateRoom(pin, updates) {
-        if (this.mode === 'firebase') {
-            await this._db.update(this._db.ref(this.firebaseDb, `rooms/${pin}`), updates);
-        } else {
-            const current = this._getLocalData(pin) || {};
+        await this._ensureBin();
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const allData = await this._readBin();
+            if (!allData.rooms || !allData.rooms[pin]) return;
             const expanded = expandSlashPaths(updates);
-            deepMerge(current, expanded);
-            this._setLocalData(pin, current);
-            this._notifyListeners(pin);
-            this.broadcastChannel.postMessage({ type: 'update', pin });
+            deepMerge(allData.rooms[pin], expanded);
+            try {
+                await this._writeBin(allData);
+                this._notifyListeners();
+                return;
+            } catch (e) {
+                if (attempt === 2) throw e;
+                await new Promise(r => setTimeout(r, 150));
+            }
         }
     },
 
-    _notifyListeners(pin) {
-        const data = this._getLocalData(pin);
-        if (this.listeners[pin]) {
-            this.listeners[pin].forEach(cb => cb(data));
-        }
-    },
-
+    /* Registra um listener para mudanças na sala e inicia o polling */
     onRoom(pin, callback) {
-        if (this.mode === 'firebase') {
-            this._db.onValue(this._db.ref(this.firebaseDb, `rooms/${pin}`), (snap) => callback(snap.val()));
-        } else {
-            if (!this.listeners[pin]) this.listeners[pin] = [];
-            this.listeners[pin].push(callback);
-            const data = this._getLocalData(pin);
-            callback(data);
+        if (!this.listeners[pin]) this.listeners[pin] = [];
+        this.listeners[pin].push(callback);
+
+        // Inicia o polling se ainda não está rodando
+        if (!this.pollTimer) {
+            this._startPolling();
         }
+
+        // Busca imediatamente para não esperar 1.5s
+        this._fetchAndNotify();
     },
 
+    /* Remove o listener e para o polling se não há mais listeners */
     offRoom(pin) {
-        if (this.mode === 'firebase') {
-            // Firebase não tem off direto no modular sem guardar referência; 
-            // para simplicidade, os listeners são limpos ao fechar a página
-        } else {
-            this.listeners[pin] = [];
+        delete this.listeners[pin];
+        if (Object.keys(this.listeners).length === 0) {
+            clearInterval(this.pollTimer);
+            this.pollTimer = null;
         }
     },
 
+    /* Inicia o polling a cada 1.5 segundos */
+    _startPolling() {
+        this.pollTimer = setInterval(() => this._fetchAndNotify(), POLL_INTERVAL_MS);
+    },
+
+    /* Busca a master bin e notifica todos os listeners */
+    async _fetchAndNotify() {
+        if (!this.binId) return;
+        try {
+            const data = await this._readBin();
+            this.lastData = data;
+            this._notifyListeners();
+        } catch (e) {
+            // Erro de rede — ignora e tenta novamente no próximo tick
+        }
+    },
+
+    /* Chama os callbacks registrados para cada sala */
+    _notifyListeners() {
+        if (!this.lastData || !this.lastData.rooms) return;
+        for (const pin in this.listeners) {
+            const roomData = this.lastData.rooms[pin] || null;
+            if (this.listeners[pin]) {
+                this.listeners[pin].forEach(cb => cb(roomData));
+            }
+        }
+    },
+
+    /* Verifica se a sala existe (para validar PIN do aluno) */
     async roomExists(pin) {
-        if (this.mode === 'firebase') {
-            const snap = await this._db.get(this._db.ref(this.firebaseDb, `rooms/${pin}`));
-            return snap.exists();
-        } else {
-            return this._getLocalData(pin) !== null;
-        }
+        await this._ensureBin();
+        const data = await this._readBin();
+        return data.rooms && data.rooms[pin] !== undefined;
     },
 
+    /* Lê os dados atuais da sala (snapshot único) */
     async getRoomData(pin) {
-        if (this.mode === 'firebase') {
-            const snap = await this._db.get(this._db.ref(this.firebaseDb, `rooms/${pin}`));
-            return snap.val();
-        } else {
-            return this._getLocalData(pin);
-        }
+        await this._ensureBin();
+        const data = await this._readBin();
+        return data.rooms ? data.rooms[pin] : null;
     },
 
+    /* Remove a sala inteira */
     async removeRoom(pin) {
-        if (this.mode === 'firebase') {
-            await this._db.remove(this._db.ref(this.firebaseDb, `rooms/${pin}`));
-        } else {
-            localStorage.removeItem(`sb_room_${pin}`);
-            this._notifyListeners(pin);
-            this.broadcastChannel.postMessage({ type: 'update', pin });
+        await this._ensureBin();
+        const data = await this._readBin();
+        if (data.rooms) {
+            delete data.rooms[pin];
+            await this._writeBin(data);
+            this._notifyListeners();
         }
     }
 };
+
+/* Exibe overlay de erro quando o JSONBin não está configurado */
+function showFirebaseError() {
+    const overlay = $('firebase-error-overlay');
+    if (overlay) {
+        overlay.classList.remove('d-none');
+    }
+}
 
 /* ============================================================= */
 /* ESTADO GLOBAL                                                  */
@@ -1180,7 +1253,7 @@ async function answerQuestion(selectedIndex) {
     const detail = isCorrect ? `+${points} pts${bonus}` : '0 pontos. Combo reiniciado.';
     showFeedback(isCorrect ? 'correct' : 'wrong', title, detail);
 
-    // Atualiza no Firebase
+    // Atualiza no JSONBin
     const newScore = (state.roomData.players[state.myPlayerId].score || 0) + points;
     const myData = state.roomData.players[state.myPlayerId];
     const updates = {
@@ -1320,7 +1393,7 @@ async function useAbility(abilityName) {
             break;
     }
 
-    // Atualiza habilidades no Firebase
+    // Atualiza habilidades no JSONBin
     await SyncManager.updateRoom(state.currentPin, {
         [`players/${state.myPlayerId}/abilities`]: state.abilities
     });
@@ -1564,8 +1637,14 @@ function launchConfetti() {
 /* INICIALIZAÇÃO                                                  */
 /* ============================================================= */
 async function init() {
-    // Inicializa sync (Firebase ou BroadcastChannel)
-    await SyncManager.init();
+    // Inicializa JSONBin (obrigatório — sem fallback)
+    try {
+        await SyncManager.init();
+    } catch (e) {
+        console.error('❌', e.message);
+        showFirebaseError();
+        return; // não continua se não conectou
+    }
 
     // Renderiza pickers
     renderAvatarPicker();
@@ -1631,13 +1710,9 @@ async function init() {
     $('btn-student-leave').addEventListener('click', studentLeave);
 
     // Log
-    console.log('%c SYNTAX BATTLE v3.0 ', 'background:#3B28CC;color:#FFD60A;font-family:Poppins;font-weight:bold;font-size:14px;padding:4px 8px;border-radius:4px;');
-    console.log(`Modo: ${SyncManager.mode}`);
+    console.log('%c SYNTAX BATTLE v3.2 ', 'background:#3B28CC;color:#FFD60A;font-family:Poppins;font-weight:bold;font-size:14px;padding:4px 8px;border-radius:4px;');
     console.log(`Questões: ${QUESTIONS.length}`);
-    if (!FIREBASE_CONFIGURED) {
-        console.log('%c⚠ Firebase não configurado — usando BroadcastChannel (teste local)', 'color:#FFD60A;font-weight:bold;');
-        console.log('%cℹ Para multiplayer real, edite FIREBASE_CONFIG no topo do script.js', 'color:#17C3D4;');
-    }
+    console.log('JSONBin: conectado ✓');
 }
 
 document.addEventListener('DOMContentLoaded', init);
