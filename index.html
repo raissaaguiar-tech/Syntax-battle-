@@ -512,14 +512,15 @@
                 <h2>JSONBin não configurado</h2>
                 <p>O jogo precisa do JSONBin.io para funcionar em multiplayer entre computadores.</p>
                 <div class="firebase-error-steps">
-                    <p><strong>Como resolver (3 passos):</strong></p>
+                    <p><strong>Como resolver (4 passos):</strong></p>
                     <ol>
                         <li>Acesse <code>https://jsonbin.io</code> → cadastre-se com email/senha</li>
                         <li>Vá em <code>Settings → API Keys</code> → copie sua <strong>X-Master-Key</strong></li>
-                        <li>Cole a chave em <code>JSONBIN_CONFIG.apiKey</code> no topo do <code>script.js</code> e faça deploy</li>
+                        <li>Crie uma bin: botão <code>"Create a Bin"</code> → cole <code>{ "rooms": {} }</code> → salve → copie o <strong>ID da bin</strong> (na URL)</li>
+                        <li>No <code>script.js</code>: cole a API Key em <code>apiKey</code> E o ID da bin em <code>binId</code> → faça deploy</li>
                     </ol>
                 </div>
-                <p class="firebase-error-hint">É grátis, não precisa criar projeto nem Google Cloud. Leva 2 minutos!</p>
+                <p class="firebase-error-hint">Os DOIS valores (apiKey + binId) são obrigatórios!<br>Sem o binId, não funciona entre PCs diferentes.</p>
             </div>
         </div>
 
