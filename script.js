@@ -186,15 +186,17 @@ function generateId() {
     return 'p_' + Math.random().toString(36).substr(2, 9) + Date.now().toString(36);
 }
 
+/* Troca de tela: SÓ aplica animação se a tela mudou (evita piscar a cada poll) */
 function showScreen(screenId) {
-    $$('.game-screen').forEach(s => s.classList.add('d-none'));
     const target = $(screenId);
-    if (target) {
-        target.classList.remove('d-none');
-        target.classList.remove('animate__fadeIn');
-        void target.offsetWidth;
-        target.classList.add('animate__animated', 'animate__fadeIn');
-    }
+    if (!target) return;
+    // Se a tela já está visível, não faz nada — evita piscar
+    if (!target.classList.contains('d-none')) return;
+    $$('.game-screen').forEach(s => s.classList.add('d-none'));
+    target.classList.remove('d-none');
+    target.classList.remove('animate__fadeIn');
+    void target.offsetWidth;
+    target.classList.add('animate__animated', 'animate__fadeIn');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -253,7 +255,7 @@ function expandSlashPaths(obj) {
 /*   quiz de sala de aula — delay máximo de 1.5s)                */
 /* ============================================================= */
 const JSONBIN_BASE_URL = 'https://api.jsonbin.io/v3/b';
-const POLL_INTERVAL_MS = 1500;
+const POLL_INTERVAL_MS = 1000; // polling a cada 1 segundo (mais responsivo)
 
 const SyncManager = {
     apiKey: null,
@@ -293,10 +295,11 @@ const SyncManager = {
         }
     },
 
-    /* Lê a master bin completa */
+    /* Lê a master bin completa (com cache-busting para evitar dados antigos) */
     async _readBin() {
-        const resp = await fetch(`${JSONBIN_BASE_URL}/${this.binId}/latest`, {
-            headers: { 'X-Master-Key': this.apiKey }
+        const resp = await fetch(`${JSONBIN_BASE_URL}/${this.binId}/latest?t=${Date.now()}`, {
+            headers: { 'X-Master-Key': this.apiKey },
+            cache: 'no-store'
         });
         if (!resp.ok) throw new Error(`Erro ao ler bin: ${resp.status}`);
         const data = await resp.json();
@@ -311,7 +314,8 @@ const SyncManager = {
                 'X-Master-Key': this.apiKey,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify(data)
+            body: JSON.stringify(data),
+            cache: 'no-store'
         });
         if (!resp.ok) throw new Error(`Erro ao escrever bin: ${resp.status}`);
         this.lastData = data;
@@ -446,7 +450,10 @@ const state = {
     ddosAvailable: false,    // DDoS disponível para o aluno?
     abilities: { fifty: 1, pontox2: 1, time: 1 },
     pontox2Armed: false,
-    fiftyUsed: false         // 50/50 já aplicado nesta questão?
+    fiftyUsed: false,        // 50/50 já aplicado nesta questão?
+    lastRenderedQuestion: -1, // controla qual questão já foi renderizada (evita re-render/piscar)
+    currentEndTime: null,    // endTime da questão atual (atualizado pelo poll, lido pelo timer)
+    currentQIdx: null        // índice da questão atual no timer
 };
 
 let cheatViolationPending = false;
@@ -1030,7 +1037,11 @@ function renderStudentView(data) {
             $('student-between-section').classList.add('d-none');
             handleStudentPlaying(data, myData);
         } else {
-            // between
+            // between — PARA o timer do aluno se ainda estiver rodando
+            if (state.questionTimer) {
+                clearInterval(state.questionTimer);
+                state.questionTimer = null;
+            }
             $('student-playing-section').classList.add('d-none');
             $('student-between-section').classList.remove('d-none');
             handleStudentBetween(data, myData);
@@ -1090,34 +1101,42 @@ function handleStudentPlaying(data, myData) {
     const qIdx = data.currentQuestionIndex || 0;
     const question = QUESTIONS[qIdx];
 
-    // Se é uma nova questão, reseta estado local
-    if (myData.lastQuestionIndex !== qIdx) {
+    // SÓ re-renderiza a questão se mudou de pergunta (evita piscar a cada poll)
+    if (state.lastRenderedQuestion !== qIdx) {
+        state.lastRenderedQuestion = qIdx;
         state.answered = false;
         state.pontox2Armed = false;
         state.fiftyUsed = false;
+
+        $('question-topic').textContent = question.topic;
+        $('question-text').innerHTML = question.question;
         $('feedback-zone').classList.add('d-none');
         $('feedback-zone').innerHTML = '';
-    }
-
-    // Renderiza questão
-    $('question-topic').textContent = question.topic;
-    $('question-text').innerHTML = question.question;
-
-    // Renderiza alternativas (se ainda não respondeu)
-    if (!state.answered) {
         renderAlternatives(question);
         armCheatGuard();
+
+        // Reinicia o timer para a nova questão
+        clearInterval(state.questionTimer);
+        state.questionTimer = null;
     }
 
-    // Timer
+    // Timer: atualiza endTime em tempo real (para suportar +10s) sem reiniciar o interval
     const endTime = data.questionEndTime || (data.questionStartTime + TIME_PER_QUESTION * 1000);
-    startStudentTimer(endTime, qIdx);
+    state.currentEndTime = endTime;
+    state.currentQIdx = qIdx;
+    // Só inicia o interval se ainda não está rodando
+    if (!state.questionTimer) {
+        startStudentTimer(qIdx);
+    }
 }
 
 function renderAlternatives(question) {
     const container = $('alternatives-container');
     container.innerHTML = '';
-    container.classList.add('animate__animated', 'animate__zoomIn');
+    // SÓ adiciona animação na primeira renderização (não a cada poll)
+    if (!container.classList.contains('animate__zoomIn')) {
+        container.classList.add('animate__animated', 'animate__zoomIn');
+    }
 
     question.alternatives.forEach((alt, idx) => {
         const style = ALT_STYLES[idx];
@@ -1131,12 +1150,14 @@ function renderAlternatives(question) {
     });
 }
 
-function startStudentTimer(endTime, qIdx) {
+/* Timer do aluno: lê endTime do state (atualizado em tempo real pelo poll) */
+function startStudentTimer(qIdx) {
     clearInterval(state.questionTimer);
     const update = () => {
+        if (!state.currentEndTime) return;
         const now = Date.now();
-        const timeLeft = Math.max(0, Math.ceil((endTime - now) / 1000));
-        const pct = (timeLeft / TIME_PER_QUESTION) * 100;
+        const timeLeft = Math.max(0, Math.ceil((state.currentEndTime - now) / 1000));
+        const pct = Math.min(100, (timeLeft / TIME_PER_QUESTION) * 100);
         const fill = $('timer-fill');
         if (fill) {
             fill.style.width = pct + '%';
@@ -1148,6 +1169,7 @@ function startStudentTimer(endTime, qIdx) {
 
         if (timeLeft <= 0 && !state.answered) {
             clearInterval(state.questionTimer);
+            state.questionTimer = null;
             handleTimeout(qIdx);
         }
     };
@@ -1160,8 +1182,11 @@ function startStudentTimer(endTime, qIdx) {
 /* ============================================================= */
 async function answerQuestion(selectedIndex) {
     if (state.answered) return;
+    // Não processa resposta se a sala já não está mais em "playing"
+    if (!state.roomData || state.roomData.status !== 'playing') return;
     state.answered = true;
     clearInterval(state.questionTimer);
+    state.questionTimer = null;
     disarmCheatGuard();
 
     const data = state.roomData;
@@ -1246,8 +1271,11 @@ async function answerQuestion(selectedIndex) {
 
 async function handleTimeout(qIdx) {
     if (state.answered) return;
+    // Não processa timeout se a sala já não está mais em "playing"
+    if (!state.roomData || state.roomData.status !== 'playing') return;
     state.answered = true;
     clearInterval(state.questionTimer);
+    state.questionTimer = null;
     disarmCheatGuard();
 
     const question = QUESTIONS[qIdx];
