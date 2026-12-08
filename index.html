@@ -503,6 +503,26 @@
             </div>
         </div>
 
+        <!-- ========================================================= -->
+        <!-- OVERLAY: ERRO JSONBIN NÃO CONFIGURADO                     -->
+        <!-- ========================================================= -->
+        <div id="firebase-error-overlay" class="firebase-error-overlay d-none">
+            <div class="firebase-error-card animate__animated animate__zoomIn">
+                <div class="firebase-error-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+                <h2>JSONBin não configurado</h2>
+                <p>O jogo precisa do JSONBin.io para funcionar em multiplayer entre computadores.</p>
+                <div class="firebase-error-steps">
+                    <p><strong>Como resolver (3 passos):</strong></p>
+                    <ol>
+                        <li>Acesse <code>https://jsonbin.io</code> → cadastre-se com email/senha</li>
+                        <li>Vá em <code>Settings → API Keys</code> → copie sua <strong>X-Master-Key</strong></li>
+                        <li>Cole a chave em <code>JSONBIN_CONFIG.apiKey</code> no topo do <code>script.js</code> e faça deploy</li>
+                    </ol>
+                </div>
+                <p class="firebase-error-hint">É grátis, não precisa criar projeto nem Google Cloud. Leva 2 minutos!</p>
+            </div>
+        </div>
+
         <!-- Confetes -->
         <div id="confetti-container" class="confetti-container"></div>
 
